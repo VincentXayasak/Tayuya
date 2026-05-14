@@ -1,0 +1,116 @@
+# Tayuya — Project Plan
+
+## Summary
+
+Tayuya is an open-source, downloadable DSP bridge that adds **Universal Adversarial Perturbations (UAPs)** to a live microphone stream so meeting apps receive a perturbed signal. The objective is to **raise Word Error Rate (WER)** on dominant **Transformer ASR** systems (e.g. Whisper-class models) while **preserving human intelligibility**.
+
+Distribution: **public source repository**, documented install from source (and optionally prebuilt binaries or packages per platform). Licensing, README, and **responsible-use** notices should be settled in Phase 1.
+
+Execute phases **in order**; each phase has a concrete exit so the next phase builds on stable outputs.
+
+---
+
+## Phase 1 — Open-source foundation & constraints
+
+**Goal:** The project is reproducible, forkable, and safe to cite as OSS before serious R&D piles up.
+
+**Do in order:**
+- Choose **license** (e.g. MIT, Apache-2.0 — team decision).
+- Repo layout: `README` (what it does, what it does *not* do), **ethical / legal caveat** (accessibility, consent, platform ToS).
+- Pin a **minimal dev environment** (Python version, core deps skeleton).
+- **Exit:** Clean public-facing repo; newcomers can clone and run nothing heavy yet except a sanity script if you add one.
+
+---
+
+## Phase 2 — Research framing & metrics
+
+**Goal:** Lock **targets**, **datasets**, and **success criteria** so later work is measurable.
+
+**Do in order:**
+- Prioritize ASR backends (e.g. **Whisper** first for local reproducibility; note **wav2vec 2.0**, **USM/Conformer** as transfer/stretch goals).
+- Define **WER** measurement protocol (tokenizer, Whisper version, greedy vs beam — fix choices).
+- Define **human side** protocol (listening tests, MOS or simpler Likert scales if full MOS is too heavy initially).
+- Set initial **targets** (e.g. WER ≫ baseline on Whisper at controlled ε; intelligibility threshold you care about — e.g. MOS-style ≥ 4.0 when you run formal tests).
+- **Exit:** Written metric spec + baseline numbers **without** any attack (plain audio through the eventual eval path).
+
+---
+
+## Phase 3 — Offline perturbation generation (“the poison”)
+
+**Goal:** Produce one (or a small family of) fixed perturbation tensors **δ** usable on windows of audio, not a fresh optimization per utterance.
+
+**Do in order:**
+- Implement **FGSM / PGD** (or ART) against a **chosen surrogate** (typically Whisper or a smaller speech model on fixed-length segments).
+- **Train / optimize δ** under an **Lp** bound (ε scaled for audibility vs. effectiveness).
+- Plan **Expectation Over Transformation (EOT)** variants: gain, light reverb, **codec** simulation — add as iterative hardening once a baseline δ exists.
+- **Exit:** Serialized **δ** (and metadata: sample rate, frame length, ε) reproducible from a script + config.
+
+---
+
+## Phase 4 — Offline evaluation harness
+
+**Goal:** Measure attack quality **before** real-time latency complicates debugging.
+
+**Do in order:**
+- Pipeline: **WAV (or synthesized speech) → normalize → add ε·δ (+ optional masking) → resample as needed → ASR → WER**.
+- Automate sweep over ε, snippet types, and optional **codec** passes (simulate Zoom-like chains incrementally).
+- **Exit:** Reportable curves (WER vs ε, optionally intelligibility scores) and regression checks you can rerun after changes.
+
+---
+
+## Phase 5 — Real-time audio engine
+
+**Goal:** Mic → processed stream → **virtual output** within a strict **latency budget** (plan for sub-50 ms end-to-end where feasible; validate with measurements).
+
+**Do in order:**
+- Capture/playback stack (`sounddevice` or `pyaudio`), buffer sizes tuned for stability vs. latency.
+- Per-buffer: normalize → add scaled δ → optional **psychoacoustic masking** (shape perturbation toward masked regions of the spectrum).
+- Document **BlackHole / VB-Cable** (or equivalents) routing for Zoom/Teams/Meet.
+- **Exit:** Reliable loopback demos; quantitative latency numbers on reference hardware.
+
+---
+
+## Phase 6 — Robustness: denoisers & meeting-chain effects
+
+**Goal:** Perturbations survive **neural noise suppression**, AGC, and aggressive codecs better than naive static.
+
+**Do in order:**
+- **Voice-activity-linked** injection (only mix δ when speech is detected).
+- **Spectral shaping** biased toward regimes less aggressively scrubbed (e.g. emphasize lower speech band where your plan stressed &lt;1.5 kHz concentration — tune with measurements).
+- Re-run Phase 4 harness **with** denoise/codec stubs or recorded meeting-style processing where possible.
+- **Exit:** Documented degradation vs. clean offline attack; iterated δ or dual δ if needed.
+
+---
+
+## Phase 7 — Advanced experiments & refinement (optional but planned)
+
+**Goal:** Stretch goals after the core pipeline works.
+
+**Do in order:**
+- **Targeted attacks:** push ASR toward a fixed phrase / collapse usefulness of transcripts beyond high WER.
+- **Transfer:** test same δ against additional ASR backends from Phase 2.
+- **Exit:** Short technical note or `docs/` section summarizing what transferred and what did not.
+
+---
+
+## Phase 8 — Release-ready open distribution
+
+**Goal:** Tayuya is **easy to download and run** for contributors and cautious end users.
+
+**Do in order:**
+- Installation docs (from source mandatory; optional wheels/App per platform later).
+- **Versioning** (semver), **changelog**, issue templates.
+- Optional **CI**: lint, small unit tests on DSP math, harness smoke run on fixture audio.
+- Optional **GitHub Releases** (or packages) with build instructions and checksums.
+- **Exit:** Tagged release with clear “how to reproduce results” path aligned with Phase 4.
+
+---
+
+## Dependency graph (why this order)
+
+1 → 2 → 3 uses **frozen metrics** from 2 on **artifacts** from 3.  
+4 validates 3 **before** 5.  
+5 ships **latency path** using **validated** δ.  
+6 hardens what 5 exposes to **real apps**.  
+7 is research polish.  
+8 makes the OSS promise **complete** for outsiders.

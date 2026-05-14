@@ -1,0 +1,38 @@
+# Byte-compiled / optimized
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Distribution / packaging
+build/
+dist/
+*.egg-info/
+*.egg
+
+# Editors / OS
+.idea/
+.vscode/
+.DS_Store
+*.swp
+*.swo
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Logs / checkpoints (Phase 3+)
+*.pt
+*.pth
+*.onnx
+
+# Local caches (e.g. XDG_CACHE_HOME=$PWD/.cache for Whisper checkpoints)
+.cache/
+
+# Local secrets (never commit)
+.env
+.env.*

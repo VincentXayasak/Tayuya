@@ -1,0 +1,38 @@
+[build-system]
+requires = ["setuptools>=61", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "tayuya"
+version = "0.1.0"
+description = "Open-source DSP bridge for perceptible-hard / ASR-soft mic streaming (research tool)"
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.11"
+authors = [{ name = "Tayuya contributors" }]
+keywords = ["audio", "dsp", "speech", "research"]
+classifiers = [
+  "Development Status :: 2 - Pre-Alpha",
+  "License :: OSI Approved :: MIT License",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Topic :: Multimedia :: Sound/Audio",
+]
+
+# JiWER is Phase 2+ WER tooling; Whisper/Torch remain optional `[eval]` for ASR inference.
+dependencies = ["jiwer>=3.0.4"]
+
+[project.optional-dependencies]
+eval = [
+  "numpy>=1.24",
+  "openai-whisper>=20231117",
+]
+
+dev = [
+  "pip>=23",
+  "pytest>=8.0",
+]
+
+[tool.setuptools.packages.find]
+where = ["src"]
